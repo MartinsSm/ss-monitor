@@ -228,6 +228,7 @@ def parse_ad_page(html_text):
         "area": field(r'id="tdo_3"[^>]*>(.*?)</td>'),
         "floor": field(r'id="tdo_4"[^>]*>(.*?)</td>'),
         "series": field(r'id="tdo_6"[^>]*>(.*?)</td>'),
+        "date": field(r'Datums:\s*(\d{2}\.\d{2}\.\d{4})'),
     }
     return info
 
@@ -602,6 +603,28 @@ def fetch_ad(key):
 
 # ---------------------------------------------------------------- galvenais cikls
 
+def age_days(d):
+    try:
+        dt = datetime.strptime(d, "%d.%m.%Y").replace(tzinfo=timezone.utc)
+    except (TypeError, ValueError):
+        return None
+    return (datetime.now(timezone.utc) - dt).days
+
+
+def send_new_ad(cfg, a):
+    b = badges(cfg, a.get("series"), a.get("price_num"))
+    title = f"🏠 {b}{a.get('price') or ''} · {a.get('street') or ''}".strip()
+    body = ad_label(a)
+    if a.get("date"):
+        body += f"\nIevietots: {a['date']}"
+    desc = a.get("description", "")
+    if desc:
+        body += "\n\n" + (desc[:250] + "…" if len(desc) > 250 else desc)
+    actions = ad_buttons(cfg, a["key"], f"{a.get('price') or ''} {ad_label(a)}")
+    notify(cfg, title, body, click=a["url"], actions=actions,
+           priority=4 if b else 3)
+
+
 def run_searches(cfg, state, notify_existing):
     tr = cfg.get("tracking", {})
     auto_track = tr.get("track_matched", True)
@@ -636,6 +659,7 @@ def run_searches(cfg, state, notify_existing):
                         a[k] = info[k]
                 if info.get("district"):
                     a["district"] = info["district"]
+                a["date"] = info.get("date")
                 if district_excluded(a, f):
                     continue
             if auto_track:
@@ -643,15 +667,7 @@ def run_searches(cfg, state, notify_existing):
             if first_run and not notify_existing:
                 first_matches.append(a)
                 continue
-            b = badges(cfg, a.get("series"), a.get("price_num"))
-            title = f"🏠 {b}{a.get('price') or ''} · {a.get('street') or ''}".strip()
-            body = ad_label(a)
-            desc = a.get("description", "")
-            if desc:
-                body += "\n\n" + (desc[:250] + "…" if len(desc) > 250 else desc)
-            actions = ad_buttons(cfg, a["key"], f"{a.get('price') or ''} {ad_label(a)}")
-            notify(cfg, title, body, click=a["url"], actions=actions,
-                   priority=4 if b else 3)
+            send_new_ad(cfg, a)
             sent += 1
         state["seen"].setdefault(name, []).extend(a["id"] for a in new)
         print(f"[{time.strftime('%H:%M:%S')}] {name}: {len(ads)} sludinājumi, "
@@ -659,9 +675,18 @@ def run_searches(cfg, state, notify_existing):
     if first_matches:
         repo = gh_repo(cfg)
         link = f"https://github.com/{repo}/blob/main/TRACKED.md" if repo else None
+        days = int(cfg.get("first_run_notify_days", 5))
+        if len(first_matches) <= int(cfg.get("first_run_notify_max", 10)):
+            pick = first_matches
+        else:
+            pick = [a for a in first_matches
+                    if age_days(a.get("date")) is not None and age_days(a.get("date")) <= days]
+        extra = f"Par {len(pick)} no tiem sūtu atsevišķus paziņojumus ar pogām. " if pick else ""
         notify(cfg, f"✅ Monitors palaists: atrasti {len(first_matches)} atbilstoši sludinājumi",
-               "Jau esošie atbilstošie sludinājumi ir saraksts TRACKED.md. "
-               "Turpmāk saņemsi paziņojumu par katru jaunu.", click=link)
+               extra + "Visi ir sarakstā TRACKED.md. Turpmāk saņemsi paziņojumu par katru jaunu.",
+               click=link)
+        for a in pick:
+            send_new_ad(cfg, a)
 
 
 def sync_issues(cfg, state):
@@ -714,7 +739,7 @@ def sync_issues(cfg, state):
                 t["status"] = "stopped"
 
 
-def check_prices(cfg, state):
+def check_prices(cfg, state, only_new=False):
     tr = cfg.get("tracking", {})
     every = float(tr.get("price_check_hours", 6)) * 3600
     track_days = float(tr.get("track_days", 60)) * 86400
@@ -726,6 +751,8 @@ def check_prices(cfg, state):
             continue
         if t["sources"] == ["auto"] and now - t["added"] > track_days:
             t["status"] = "expired"
+            continue
+        if only_new and t.get("last_check"):
             continue
         if now - (t.get("last_check") or 0) >= every:
             cands.append((t.get("last_check") or 0, key))
@@ -841,9 +868,11 @@ def main():
         return
     interval = max(int(cfg.get("interval_minutes", 10)), 3) * 60
     while True:
-        run_searches(cfg, state, args.notify_existing)
+        fast = os.environ.get("GITHUB_EVENT_NAME") == "issues"
+        if not fast:
+            run_searches(cfg, state, args.notify_existing)
         sync_issues(cfg, state)
-        check_prices(cfg, state)
+        check_prices(cfg, state, only_new=fast)
         save_state(state_path, state)
         write_tracked_md(cfg, state, cfg_path.parent / "TRACKED.md")
         args.notify_existing = False
