@@ -1,21 +1,25 @@
 {
   "interval_minutes": 10,
-
   "target_price": 30000,
-  "preferred_series": ["Hrušč."],
-
+  "preferred_series": [
+    "Hrušč."
+  ],
   "tracking": {
     "track_matched": true,
-    "track_days": 60,
+    "track_days": 90,
     "price_check_hours": 6,
     "max_price_checks_per_run": 15
   },
-
   "notify": {
-    "ntfy": { "topic": "", "server": "https://ntfy.sh" },
-    "telegram": { "bot_token": "", "chat_id": "" }
+    "ntfy": {
+      "topic": "",
+      "server": "https://ntfy.sh"
+    },
+    "telegram": {
+      "bot_token": "",
+      "chat_id": ""
+    }
   },
-
   "searches": [
     {
       "name": "Pirkt Rīga 2ist",
@@ -33,10 +37,20 @@
         "not_last_floor": false,
         "series": [],
         "streets": [],
-        "districts_exclude": ["Bolderāja", "Vecmīlgrāvis", "Sarkandaugava"],
+        "districts_exclude": [
+          "Bolderāja",
+          "Vecmīlgrāvis",
+          "Sarkandaugava"
+        ],
         "keywords_any": [],
-        "keywords_exclude": ["maiņai", "izsole", "izsolē"]
-      }
+        "keywords_exclude": [
+          "maiņai",
+          "izsole",
+          "izsolē"
+        ],
+        "floors_total_min": 3
+      },
+      "first_run_pages": 50
     }
   ]
 }
