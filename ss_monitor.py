@@ -666,6 +666,11 @@ def sync_issues(cfg, state):
     if res is None:
         return
     issues, ignores = res
+    # ja nospiestas abas pogas, noteicošā ir pēdējā
+    for key in list(ignores):
+        if key in issues and max(issues[key]) > max(ignores[key]):
+            for n in ignores.pop(key):
+                close_issue(cfg, n)
     # "Nav interesanti" / "Beigt monitorēt": pārtrauc visu sekošanu un aizver Issues
     for key, nums in ignores.items():
         t = state["tracked"].get(key)
