@@ -828,7 +828,7 @@ def main():
     state = load_state(state_path)
     if os.environ.get("DEMO") == "1":
         for key, t in state["tracked"].items():
-            if t["status"] == "active":
+            if t["status"] in ("active", "ignored", "expired"):
                 lbl = f"{eur(t.get('price'))} {t.get('label') or ''}"
                 notify(cfg, f"🏠 (TESTS) {lbl}",
                        "Izmēģini pogas šim īstajam sludinājumam.",
