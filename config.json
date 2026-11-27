@@ -1,0 +1,42 @@
+{
+  "interval_minutes": 10,
+
+  "target_price": 30000,
+  "preferred_series": ["Hrušč."],
+
+  "tracking": {
+    "track_matched": true,
+    "track_days": 60,
+    "price_check_hours": 6,
+    "max_price_checks_per_run": 15
+  },
+
+  "notify": {
+    "ntfy": { "topic": "", "server": "https://ntfy.sh" },
+    "telegram": { "bot_token": "", "chat_id": "" }
+  },
+
+  "searches": [
+    {
+      "name": "Pirkt Rīga 2ist",
+      "url": "https://www.ss.lv/lv/real-estate/flats/riga/all/sell/",
+      "max_pages": 3,
+      "filters": {
+        "price_min": 5000,
+        "price_max": 35000,
+        "rooms_min": 2,
+        "rooms_max": 2,
+        "area_min": 35,
+        "area_max": 45,
+        "floor_min": 2,
+        "floor_max": null,
+        "not_last_floor": false,
+        "series": [],
+        "streets": [],
+        "districts_exclude": ["Bolderāja", "Vecmīlgrāvis", "Sarkandaugava"],
+        "keywords_any": [],
+        "keywords_exclude": ["maiņai", "izsole", "izsolē"]
+      }
+    }
+  ]
+}
