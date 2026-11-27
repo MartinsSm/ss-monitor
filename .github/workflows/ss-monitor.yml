@@ -32,6 +32,7 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          WATCH_TOKEN: ${{ secrets.WATCH_TOKEN }}
         run: python ss_monitor.py --once
 
       - name: Saglabāt stāvokli
