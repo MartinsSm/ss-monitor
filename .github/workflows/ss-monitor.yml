@@ -29,10 +29,6 @@ jobs:
         with:
           ref: main
 
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
       - name: Pārbaudīt ss.lv
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
@@ -41,7 +37,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           WATCH_TOKEN: ${{ secrets.WATCH_TOKEN }}
           DEMO: ${{ inputs.demo && '1' || '' }}
-        run: python ss_monitor.py --once
+        run: python3 ss_monitor.py --once
 
       - name: Saglabāt stāvokli
         run: |
