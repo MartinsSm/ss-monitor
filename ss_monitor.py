@@ -36,6 +36,7 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")
 HERE = Path(__file__).resolve().parent
 WATCH_PREFIX = "[monitorēt]"
+IGNORE_PREFIX = "[ignorēt]"
 
 
 def now_ts():
@@ -351,11 +352,47 @@ def watch_link(cfg, key, label):
     return f"https://github.com/{repo}/issues/new?{q}"
 
 
+def issue_button(cfg, kind, key, label):
+    """ntfy poga, kas ar vienu pieskārienu izveido Issue (vajag WATCH_TOKEN)."""
+    repo = gh_repo(cfg)
+    token = os.environ.get("WATCH_TOKEN")
+    prefix = WATCH_PREFIX if kind == "watch" else IGNORE_PREFIX
+    text = "Monitorēt" if kind == "watch" else "Nav interesanti"
+    if kind == "stop":
+        text = "Beigt monitorēt"
+    if not repo:
+        return None
+    if not token:
+        if kind != "watch":
+            return None
+        return {"action": "view", "label": text, "url": watch_link(cfg, key, label)}
+    body = json.dumps({"title": f"{prefix} {label}"[:200], "body": full_url(key)},
+                      ensure_ascii=False)
+    return {"action": "http", "label": text, "method": "POST", "clear": True,
+            "url": f"https://api.github.com/repos/{repo}/issues",
+            "headers": {"Authorization": f"Bearer {token}",
+                        "Accept": "application/vnd.github+json"},
+            "body": body}
+
+
+def close_issue(cfg, number, comment=None):
+    repo = gh_repo(cfg)
+    if not number or not repo:
+        return
+    if comment:
+        issue_comment(cfg, number, comment)
+    try:
+        gh_api("PATCH", f"/repos/{repo}/issues/{number}", {"state": "closed"})
+    except Exception as e:
+        print(f"! Neizdevās aizvērt #{number}: {e}", file=sys.stderr)
+
+
 def open_watch_issues(cfg):
+    """Atgriež (watch, ignore) — {key: issue_nr} — vai None."""
     repo = gh_repo(cfg)
     if not repo or not os.environ.get("GITHUB_TOKEN"):
         return None
-    out = {}
+    out, ign = {}, {}
     try:
         page = 1
         while True:
@@ -366,18 +403,22 @@ def open_watch_issues(cfg):
                 if "pull_request" in it:
                     continue
                 title = (it.get("title") or "").lower()
-                if not (title.startswith("[monitor") or title.startswith("monitor")):
+                if title.startswith("[monitor") or title.startswith("monitor"):
+                    target = out
+                elif title.startswith("[ignor") or title.startswith("ignor"):
+                    target = ign
+                else:
                     continue
                 key = norm_url((it.get("body") or "") + " " + (it.get("title") or ""))
                 if key:
-                    out[key] = it["number"]
+                    target.setdefault(key, []).append(it["number"])
             if len(items) < 100:
                 break
             page += 1
     except Exception as e:
         print(f"! GitHub Issues kļūda: {e}", file=sys.stderr)
         return None
-    return out
+    return out, ign
 
 
 def issue_comment(cfg, number, text):
@@ -491,6 +532,20 @@ def track(state, key, info, source, price):
     return t
 
 
+def ad_buttons(cfg, key, label, watched=False):
+    acts = [{"action": "view", "label": "Atvērt", "url": full_url(key)}]
+    if watched:
+        b = issue_button(cfg, "stop", key, label)
+        if b:
+            acts.append(b)
+    else:
+        for kind in ("watch", "ignore"):
+            b = issue_button(cfg, kind, key, label)
+            if b:
+                acts.append(b)
+    return acts
+
+
 def apply_price(cfg, key, t, price):
     """Atjauno cenu; paziņo par samazinājumu. Atgriež True, ja cena mainījās."""
     t["last_check"] = now_ts()
@@ -520,7 +575,7 @@ def apply_price(cfg, key, t, price):
                 f"Sākotnējā cena: {eur(first)}, kopā {eur(price - first)}\n"
                 f"{full_url(key)}")
         notify(cfg, title, body, click=full_url(key), priority=4,
-               actions=[{"action": "view", "label": "Atvērt", "url": full_url(key)}])
+               actions=ad_buttons(cfg, key, t.get("label") or "", watched=bool(t.get("issue"))))
         issue_comment(cfg, t.get("issue"), f"📉 Cena samazināta: {eur(old)} → **{eur(price)}** ({pct:.1f}%)")
     else:
         print(f"[cena] {key}: {eur(old)} → {eur(price)} (+{pct:.1f}%)")
@@ -591,10 +646,7 @@ def run_searches(cfg, state, notify_existing):
             desc = a.get("description", "")
             if desc:
                 body += "\n\n" + (desc[:250] + "…" if len(desc) > 250 else desc)
-            actions = [{"action": "view", "label": "Atvērt", "url": a["url"]}]
-            wl = watch_link(cfg, a["key"], f"{a.get('price') or ''} {ad_label(a)}")
-            if wl:
-                actions.append({"action": "view", "label": "Monitorēt", "url": wl})
+            actions = ad_buttons(cfg, a["key"], f"{a.get('price') or ''} {ad_label(a)}")
             notify(cfg, title, body, click=a["url"], actions=actions,
                    priority=4 if b else 3)
             sent += 1
@@ -610,17 +662,39 @@ def run_searches(cfg, state, notify_existing):
 
 
 def sync_issues(cfg, state):
-    issues = open_watch_issues(cfg)
-    if issues is None:
+    res = open_watch_issues(cfg)
+    if res is None:
         return
-    for key, num in issues.items():
+    issues, ignores = res
+    # "Nav interesanti" / "Beigt monitorēt": pārtrauc visu sekošanu un aizver Issues
+    for key, nums in ignores.items():
+        t = state["tracked"].get(key)
+        if t is None:
+            t = track(state, key, None, "issue", None)
+        for wn in issues.pop(key, []):
+            close_issue(cfg, wn, "🛑 Monitorēšana pārtraukta.")
+        t["status"] = "ignored"
+        t["sources"] = []
+        t["issue"] = None
+        t.pop("confirm", None)
+        for n in nums:
+            close_issue(cfg, n)
+        print(f"[ignorēts] {key}")
+    for key, nums in issues.items():
+        num = max(nums)
+        for extra in nums:
+            if extra != num:
+                close_issue(cfg, extra, f"Dublikāts, skat. #{num}.")
         t = state["tracked"].get(key)
         if t is None:
             t = track(state, key, None, "issue", None)
             t["last_check"] = 0
-        elif "issue" not in t["sources"]:
-            t["sources"].append("issue")
+        elif "issue" not in t["sources"] or t["status"] != "active":
+            if "issue" not in t["sources"]:
+                t["sources"].append("issue")
             t["last_check"] = 0
+        if t.get("issue") != num:
+            t["confirm"] = True
         t["issue"] = num
         t["status"] = "active"
     for key, t in state["tracked"].items():
@@ -660,6 +734,11 @@ def check_prices(cfg, state):
                 if lbl:
                     t["label"] = lbl
             apply_price(cfg, key, t, info.get("price") if info else None)
+            if t.pop("confirm", None):
+                notify(cfg, f"👀 Monitorēšana ieslēgta: {eur(t.get('price'))}",
+                       f"{t.get('label') or ''}\nPaziņošu, ja cena samazināsies.",
+                       click=full_url(key),
+                       actions=ad_buttons(cfg, key, t.get("label") or "", watched=True))
         elif status == "gone":
             t["miss"] = t.get("miss", 0) + 1
             t["last_check"] = now_ts()
@@ -670,12 +749,14 @@ def check_prices(cfg, state):
                                   "(iespējams, pārdots vai dzēsts).")
                     notify(cfg, "🗑️ Monitorētais sludinājums dzēsts",
                            f"{t.get('label') or ''}\nPēdējā cena: {eur(t.get('price'))}\n{full_url(key)}")
+                    close_issue(cfg, t["issue"])
+                    t["issue"] = None
 
 
 def write_tracked_md(cfg, state, path):
     rows = []
     for key, t in state["tracked"].items():
-        if t["status"] in ("stopped",):
+        if t["status"] in ("stopped", "ignored", "expired"):
             continue
         rows.append((key, t))
     status_order = {"active": 0, "removed": 1, "expired": 2}
