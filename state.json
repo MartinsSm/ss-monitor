@@ -106,12 +106,10 @@
     ]
    ],
    "added": 1795812803,
-   "last_check": 1795812803,
-   "sources": [
-    "auto"
-   ],
+   "last_check": 1795814251,
+   "sources": [],
    "issue": null,
-   "status": "active",
+   "status": "ignored",
    "miss": 0
   }
  }
