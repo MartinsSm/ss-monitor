@@ -821,6 +821,16 @@ def main():
 
     state_path = cfg_path.parent / "state.json"
     state = load_state(state_path)
+    if os.environ.get("DEMO") == "1":
+        for key, t in state["tracked"].items():
+            if t["status"] == "active":
+                lbl = f"{eur(t.get('price'))} {t.get('label') or ''}"
+                notify(cfg, f"🏠 (TESTS) {lbl}",
+                       "Izmēģini pogas šim īstajam sludinājumam.",
+                       click=full_url(key),
+                       actions=ad_buttons(cfg, key, lbl, watched=bool(t.get("issue"))))
+                break
+        return
     interval = max(int(cfg.get("interval_minutes", 10)), 3) * 60
     while True:
         run_searches(cfg, state, args.notify_existing)
