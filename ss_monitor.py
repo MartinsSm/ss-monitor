@@ -263,6 +263,9 @@ def matches(ad, f):
         return False
     if not _between(ad.get("floor_num"), f.get("floor_min"), f.get("floor_max")):
         return False
+    if (f.get("floors_total_min") and ad.get("floors_total") is not None
+            and ad["floors_total"] < f["floors_total_min"]):
+        return False
     if f.get("not_first_floor") and ad.get("floor_num") == 1:
         return False
     if (f.get("not_last_floor") and ad.get("floor_num") is not None
@@ -302,9 +305,9 @@ def page_url(base_url, n):
     return base_url if n == 1 else f"{base_url}page{n}.html"
 
 
-def collect(search):
+def collect(search, pages=None):
     ads, seen_ids = [], set()
-    for n in range(1, int(search.get("max_pages", 2)) + 1):
+    for n in range(1, int(pages or search.get("max_pages", 2)) + 1):
         final_url, text = fetch(page_url(search["url"], n))
         if n > 1 and final_url.rstrip("/") == search["url"].rstrip("/"):
             break
@@ -609,7 +612,7 @@ def run_searches(cfg, state, notify_existing):
         first_run = name not in state["seen"]
         known = set(state["seen"].get(name, []))
         try:
-            ads = collect(s)
+            ads = collect(s, s.get("first_run_pages", 50) if first_run else None)
         except (urllib.error.URLError, TimeoutError, OSError) as e:
             print(f"! Neizdevās ielādēt '{name}': {e}", file=sys.stderr)
             continue
