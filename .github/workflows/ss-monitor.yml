@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: "*/10 * * * *"
   workflow_dispatch:
+    inputs:
+      demo:
+        description: "Nosūtīt testa paziņojumu ar pogām"
+        type: boolean
+        default: false
   issues:
     types: [opened, closed, reopened]
 
@@ -33,6 +38,7 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           WATCH_TOKEN: ${{ secrets.WATCH_TOKEN }}
+          DEMO: ${{ inputs.demo && '1' || '' }}
         run: python ss_monitor.py --once
 
       - name: Saglabāt stāvokli
