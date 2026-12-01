@@ -1720,7 +1720,10 @@
    "58138105",
    "58344782",
    "58343401",
-   "57935591"
+   "57935591",
+   "58139257",
+   "58252373",
+   "58345034"
   ]
  },
  "tracked": {
@@ -1757,7 +1760,7 @@
     ]
    ],
    "added": 1795815628,
-   "last_check": 1796081303,
+   "last_check": 1796105825,
    "sources": [
     "auto",
     "issue"
@@ -1782,6 +1785,26 @@
    "sources": [],
    "issue": null,
    "status": "ignored",
+   "miss": 0
+  },
+  "/msg/lv/real-estate/flats/riga/agenskalns/aficg.html": {
+   "label": "2 ist., 37 m², stāvs 3/3, P. kara, Āgenskalns M. Nometņu 82",
+   "series": "P. kara",
+   "first_price": 25200.0,
+   "price": 25200.0,
+   "history": [
+    [
+     "2026-12-01",
+     25200.0
+    ]
+   ],
+   "added": 1796105822,
+   "last_check": 1796105822,
+   "sources": [
+    "auto"
+   ],
+   "issue": null,
+   "status": "active",
    "miss": 0
   }
  }
