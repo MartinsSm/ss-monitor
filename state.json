@@ -1800,11 +1800,9 @@
    ],
    "added": 1796105822,
    "last_check": 1796105822,
-   "sources": [
-    "auto"
-   ],
+   "sources": [],
    "issue": null,
-   "status": "active",
+   "status": "ignored",
    "miss": 0
   }
  }
