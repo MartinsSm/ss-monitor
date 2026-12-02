@@ -2010,11 +2010,9 @@
    ],
    "added": 1796211163,
    "last_check": 1796218309,
-   "sources": [
-    "auto"
-   ],
+   "sources": [],
    "issue": null,
-   "status": "active",
+   "status": "ignored",
    "miss": 0
   }
  }
