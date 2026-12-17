@@ -1,0 +1,21 @@
+name: Copart.fi auto monitors
+on:
+  schedule:
+    - cron: "22 18 * * *"   # UTC: Rīgā 20:22 ziemā, 21:22 vasarā
+  workflow_dispatch:         # poga "Run workflow" pārbaudei ar roku
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --no-audit --no-fund playwright@1.63.0
+      - run: npx playwright install --with-deps chromium
+      - run: node copart.js
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
