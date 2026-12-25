@@ -1,6 +1,6 @@
 # Sekotie sludinājumi
 
-Atjaunināts: 2026-12-25 14:46 UTC  
+Atjaunināts: 2026-12-25 15:26 UTC  
 👀 = monitorēts (Issue) · ⭐ = vēlamā sērija · 🎯 = līdz mērķa cenai · Saite **Monitorēt** atver jaunu Issue (nospied *Submit new issue*).
 
 | | Cena | Izmaiņa | Dzīvoklis | Kopš | Vēsture | |
